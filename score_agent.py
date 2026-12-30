@@ -7,6 +7,7 @@ Usage: python score_agent.py            run all cases that have no result yet
 import argparse
 import json
 import tempfile
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from agent import AgentError, investigate
@@ -26,6 +27,13 @@ FIXED_ANSWERS = {
 }
 
 
+def run_case(number: int) -> str:
+    """Run one case in its own temporary database and return the agent's next step."""
+    with tempfile.TemporaryDirectory() as folder:
+        db_path = f"{folder}/case.db"
+        return investigate(load_case(number, db_path), db_path).action
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=len(CASES))
@@ -36,20 +44,20 @@ def main():
     RESULTS.parent.mkdir(exist_ok=True)
     todo = [n for n in range(len(CASES)) if str(n) not in results][: options.limit]
 
-    for number in todo:
-        name, _, expected, _, _ = CASES[number]
-        with tempfile.TemporaryDirectory() as folder:
-            db_path = f"{folder}/case.db"
-            alert = load_case(number, db_path)
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        running = {pool.submit(run_case, number): number for number in todo}
+        for finished in as_completed(running):
+            number = running[finished]
+            name, _, expected, _, _ = CASES[number]
             try:
-                answer = investigate(alert, db_path)
+                action = finished.result()
             except AgentError as exc:
-                print(f"Stopped at case {number + 1}: {exc}")
-                break
-        results[str(number)] = answer.action
-        RESULTS.write_text(json.dumps(results, indent=2), encoding="utf-8")
-        mark = "OK   " if answer.action == expected else "WRONG"
-        print(f"{mark} {number + 1:2}. {name}: {answer.action} (expected {expected})")
+                print(f"NONE  {number + 1:2}. {name}: {exc}")
+                continue
+            results[str(number)] = action
+            RESULTS.write_text(json.dumps(results, indent=2), encoding="utf-8")
+            mark = "OK   " if action == expected else "WRONG"
+            print(f"{mark} {number + 1:2}. {name}: {action} (expected {expected})", flush=True)
 
     if not results:
         return
