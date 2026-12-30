@@ -5,425 +5,435 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ShopWatch</title>
 <style>
+  /* Colours come from airmail post: pale blue paper, ink blue, and red only where an order is stuck */
   :root {
-    --bg: #fafaf9; --panel: #ffffff; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4;
-    --accent: #0f766e; --accent-ink: #ffffff; --red: #dc2626; --amber: #d97706; --green: #16a34a;
-    --radius: 10px;
+    color-scheme: light dark;
+    --paper: #e8eff6; --sheet: #ffffff; --ink: #14213a; --soft: #4d5b73; --line: #ccd7e4;
+    --blue: #1d4e9e; --on-blue: #ffffff; --bar: #1d4e9e; --red: #b3261e; --tint: #eef4fb;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0c0a09; --panel: #171412; --ink: #f5f5f4; --muted: #a8a29e; --line: #292524;
-            --accent: #2dd4bf; --accent-ink: #042f2e; --red: #f87171; --amber: #fbbf24; --green: #4ade80; }
+    :root { --paper: #0f1a2c; --sheet: #18263d; --ink: #e9eff8; --soft: #a9b8ce; --line: #30425f;
+            --blue: #9cc1f7; --on-blue: #0f1a2c; --bar: #1a3866; --red: #ff9a90; --tint: #20314c; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, "Segoe UI", Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 64px; }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 12.5px; }
-  .muted { color: var(--muted); }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.45 Bahnschrift, "Avenir Next", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3, p, ol { margin: 0; padding: 0; }
+  h1 { font-size: 32px; font-weight: 600; line-height: 1.15; }
+  h2 { font-size: 24px; font-weight: 600; }
+  h3 { font-size: 17px; font-weight: 600; margin: 24px 0 8px; }
+  .soft { color: var(--soft); }
+  .problem { color: var(--red); font-weight: 600; }
 
-  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; }
-  .brand { font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
-  .brand small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 8px; letter-spacing: 0; }
-  .right { display: flex; align-items: center; gap: 14px; }
-  .status { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; flex: none; }
-  .dot.bad { background: var(--red); } .dot.warn { background: var(--amber); }
-  .btn { border: 1px solid var(--line); background: var(--panel); padding: 7px 14px; border-radius: 8px; font-weight: 500; }
-  .btn:hover { border-color: var(--muted); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .btn.primary:hover { opacity: .9; }
-  .btn:disabled { opacity: .5; cursor: default; }
+  button { font: inherit; color: var(--blue); background: none; border: 1px solid transparent; border-radius: 6px; min-height: 40px; padding: 0 12px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: var(--tint); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.outline { border-color: var(--line); }
+  button.main { background: var(--blue); color: var(--on-blue); }
+  button.main:hover { opacity: .9; }
+  button.text { min-height: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  @media (pointer: coarse) { button { min-height: 44px; } }
 
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-  .stat { padding: 18px 20px; border-right: 1px solid var(--line); min-width: 0; }
-  .stat:last-child { border-right: 0; }
-  .stat .label { color: var(--muted); font-size: 12.5px; }
-  .stat .value { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.2; margin-top: 2px; }
-  .stat .sub { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header { background: var(--bar); color: #fff; }
+  header .wrap { display: flex; align-items: center; gap: 8px 24px; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; }
+  header b { font-size: 20px; }
+  header #sync-info { margin-left: auto; }
+  header button { color: #fff; border-color: rgba(255,255,255,.55); }
+  header button:hover { background: rgba(255,255,255,.14); }
+  header :focus-visible { outline-color: #fff; }
 
-  section { margin-top: 36px; }
-  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-  h2 .count { color: var(--muted); font-weight: 400; margin-left: 6px; }
-  .link { background: none; border: 0; color: var(--muted); padding: 4px 2px; }
-  .link:hover { color: var(--ink); text-decoration: underline; }
+  .top { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-top: 36px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 4px; }
+  .filters button[aria-pressed="true"] { border-color: var(--blue); background: var(--sheet); font-weight: 600; }
 
-  .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
-  .alert { display: flex; gap: 12px; align-items: flex-start; padding: 13px 16px; border-bottom: 1px solid var(--line); }
-  .alert:last-child { border-bottom: 0; }
-  .alert .dot { margin-top: 7px; }
-  .alert .body { flex: 1; min-width: 0; }
-  .alert .msg { overflow-wrap: anywhere; }
-  .alert .meta { color: var(--muted); font-size: 12.5px; }
-  .empty { padding: 22px 16px; color: var(--muted); text-align: center; }
+  .sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; }
+  .alert { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; padding: 14px 16px; }
+  .alert + .alert { border-top: 1px solid var(--line); }
+  .alert .buttons { display: flex; }
 
-  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  .tabs { display: flex; gap: 2px; }
-  .tab { background: none; border: 0; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-weight: 500; }
-  .tab:hover { color: var(--ink); }
-  .tab.active { background: var(--ink); color: var(--bg); }
-  .search { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 7px 12px; width: 260px; max-width: 100%; font: inherit; }
-  .search:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  /* The route of one order: where it has been and where it stopped */
+  .route { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .route li { position: relative; padding: 20px 6px 0 0; font-size: 14px; line-height: 1.3; color: var(--soft); }
+  .route li::before { content: ""; position: absolute; top: 6px; left: 0; right: 0; border-top: 2px dashed var(--line); }
+  .route li:last-child::before { display: none; }
+  .route li::after { content: ""; position: absolute; top: 1px; left: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--sheet); border: 2px solid var(--line); }
+  .route .done { color: var(--ink); }
+  .route .done::before { border-top: 2px solid var(--blue); }
+  .route .done::after { background: var(--blue); border-color: var(--blue); }
+  .route .stuck { color: var(--red); font-weight: 600; }
+  .route .stuck::after { border: 4px solid var(--red); }
+  .route span { display: block; }
 
-  .scroll { overflow-x: auto; }
+  .ai { grid-column: 1 / -1; background: var(--tint); border-radius: 6px; padding: 14px 16px; overflow-wrap: anywhere; }
+  .ai p { max-width: 70ch; margin-bottom: 10px; }
+  .ai .draft { white-space: pre-wrap; background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; }
+
+  .orders { margin: 56px 0 24px; }
+  .orders .top { margin: 0 0 12px; }
+  label { display: grid; gap: 4px; }
+  input { font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--soft); border-radius: 6px; height: 40px; padding: 0 12px; width: 280px; max-width: 100%; }
   table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12.5px; padding: 10px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  tr:last-child td { border-bottom: 0; }
-  tbody tr { cursor: pointer; }
-  tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-  td.num, th.num { text-align: right; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; }
-  .pager { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  th, td { text-align: left; padding: 10px 16px; border-top: 1px solid var(--line); }
+  thead th { border-top: 0; font-weight: 400; color: var(--soft); }
+  .number { text-align: right; }
+  .empty { padding: 28px 16px; }
+  .pages { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+  footer { padding: 24px 0 48px; display: flex; gap: 24px; }
+  a { color: var(--blue); text-underline-offset: 3px; }
 
-  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
-  .overlay.open { display: flex; }
-  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 480px; max-height: 88vh; overflow: auto; padding: 22px; }
-  .modal h3 { margin: 0; font-size: 16px; }
-  .row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); }
-  .row:last-of-type { border-bottom: 0; }
-  .row span:first-child { color: var(--muted); }
-  .row span:last-child { text-align: right; overflow-wrap: anywhere; }
-  .notice { border: 1px solid var(--line); border-left: 3px solid var(--red); border-radius: 8px; padding: 10px 12px; margin: 14px 0 6px; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  dialog { width: min(480px, calc(100vw - 32px)); background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 24px; }
+  dialog::backdrop { background: rgba(10, 18, 32, .55); }
+  dialog dl { display: grid; grid-template-columns: 96px 1fr; gap: 10px 16px; margin: 16px 0 20px; }
+  dialog dt { color: var(--soft); }
+  dialog dd { margin: 0; overflow-wrap: anywhere; }
 
-  #toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 20; }
-  .toast { background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
+  #toast { position: fixed; bottom: 20px; left: 50%; translate: -50% 0; background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 6px; }
+  #toast:empty { display: none; }
 
-  @media (max-width: 720px) {
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    .stat:nth-child(2) { border-right: 0; }
-    .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-    .brand small, .status span { display: none; }
+  @media (max-width: 800px) {
+    .wrap { padding: 0 16px; }
+    h1 { font-size: 27px; }
+    #shop-names { display: none; }
+    header #sync-info { order: 3; width: 100%; margin: 0; }
+    header button { margin-left: auto; }
+    .alert { grid-template-columns: minmax(0, 1fr) auto; }
+    .alert .what { grid-column: 1 / -1; grid-row: 2; }
+    .wide { display: none; }
+    th, td { padding: 10px 8px; }
   }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header>
-    <div class="brand">ShopWatch<small id="shop-names"></small></div>
-    <div class="right">
-      <div class="status"><span id="system-status-dot" class="dot"></span><span id="system-status-indicator">Healthy</span></div>
-      <button id="sync-btn" class="btn primary" onclick="triggerSync()"><span id="sync-btn-text">Sync now</span></button>
-    </div>
-  </header>
-
-  <div class="stats">
-    <div class="stat"><div class="label">Orders</div><div class="value" id="metric-total-orders">&ndash;</div><div class="sub">all time</div></div>
-    <div class="stat"><div class="label">Open alerts</div><div class="value" id="metric-open-alerts">&ndash;</div><div class="sub"><span id="metric-critical">0 critical</span> &middot; <span id="metric-warning">0 warnings</span></div></div>
-    <div class="stat"><div class="label">Days to ship</div><div class="value" id="metric-avg-fulfillment">&ndash;</div><div class="sub">average, paid to shipped</div></div>
-    <div class="stat"><div class="label">Last sync</div><div class="value" id="metric-sync-status" style="font-size:20px;margin-top:8px">&ndash;</div><div class="sub" id="metric-sync-time">&nbsp;</div></div>
+<header>
+  <div class="wrap">
+    <b>ShopWatch</b>
+    <span id="shop-names"></span>
+    <span id="sync-info" role="status">Loading</span>
+    <button id="sync-button">Sync now</button>
   </div>
+</header>
 
-  <section id="alerts-section">
-    <div class="section-head">
-      <h2>Alerts<span class="count" id="alerts-badge">0</span></h2>
+<main class="wrap">
+  <div class="top">
+    <h1 id="alerts-title">Loading alerts</h1>
+    <div class="filters" id="alert-filters"></div>
+  </div>
+  <div id="alerts"></div>
+
+  <section class="orders" id="orders">
+    <div class="top">
       <div>
-        <button id="alert-tab-all" class="link" onclick="setAlertSeverityFilter('all')"><b>All</b></button>
-        <button id="alert-tab-critical" class="link" onclick="setAlertSeverityFilter('CRITICAL')">Critical</button>
-        <button id="alert-tab-warning" class="link" onclick="setAlertSeverityFilter('WARNING')">Warnings</button>
-        <button class="link" onclick="resolveAllVisibleAlerts()">Resolve all</button>
+        <h2>Orders</h2>
+        <p class="soft" id="ship-time"></p>
       </div>
+      <label>Search orders<input id="search" type="search" placeholder="Number, buyer or tracking"></label>
     </div>
-    <div class="card" id="alerts-container"><div class="empty">Nothing needs attention.</div></div>
-  </section>
-
-  <section id="orders-section">
-    <div class="toolbar">
-      <div class="tabs">
-        <button id="tab-all" class="tab active" onclick="setFilterTab('all')">All</button>
-        <button id="tab-warnings" class="tab" onclick="setFilterTab('warnings')">Problems</button>
-        <button id="tab-unshipped" class="tab" onclick="setFilterTab('unshipped')">Unshipped</button>
-        <button id="tab-transit" class="tab" onclick="setFilterTab('transit')">Shipped</button>
-      </div>
-      <input id="search-input" class="search" type="search" placeholder="Search order, buyer, tracking" oninput="handleSearch()">
+    <div class="filters" id="order-filters" style="margin-bottom:12px"></div>
+    <div class="sheet">
+      <table>
+        <thead><tr><th>Order</th><th class="wide">Date</th><th>Buyer</th><th class="wide">Country</th><th class="number">Total</th><th>Status</th><th class="wide">Tracking</th></tr></thead>
+        <tbody id="order-rows"></tbody>
+      </table>
     </div>
-    <div class="card">
-      <div class="scroll">
-        <table>
-          <thead><tr><th>Order</th><th>Date</th><th>Buyer</th><th>Country</th><th class="num">Total</th><th>Status</th><th>Tracking</th><th></th></tr></thead>
-          <tbody id="orders-tbody"><tr><td colspan="8" class="empty">Loading&hellip;</td></tr></tbody>
-        </table>
-      </div>
-      <div class="pager">
-        <span id="pagination-info">0 orders</span>
-        <span><button id="prev-page-btn" class="link" onclick="prevPage()" disabled>&larr; Previous</button>
-        <button id="next-page-btn" class="link" onclick="nextPage()" disabled>Next &rarr;</button></span>
-      </div>
+    <div class="pages">
+      <span class="soft" id="page-info"></span>
+      <span><button id="previous">Previous</button><button id="next">Next</button></span>
     </div>
   </section>
 
-  <p class="muted" style="margin-top:32px;font-size:12.5px">
-    <a class="muted" href="/docs" target="_blank">API docs</a> &middot; <a class="muted" href="/health" target="_blank">Health</a>
-  </p>
-</div>
+  <footer><a href="/docs" target="_blank">API docs</a><a href="/health" target="_blank">Health check</a></footer>
+</main>
 
-<div id="order-modal" class="overlay" onclick="if (event.target === this) closeOrderModal()">
-  <div class="modal">
-    <h3 id="modal-order-title">Order</h3>
-    <div class="muted mono" id="modal-order-timestamp" style="margin-bottom:8px">&nbsp;</div>
-    <div id="modal-content"></div>
-    <div class="modal-actions"><button class="btn" onclick="closeOrderModal()">Close</button></div>
-  </div>
-</div>
-
-<div id="toast-container"></div>
+<dialog id="order-dialog"></dialog>
+<div id="toast" role="status"></div>
 
 <script>
-  let currentTab = 'all', currentAlertSeverity = 'all', currentOffset = 0;
-  const pageSize = 25;
-  let allOrders = [], filteredOrders = [], rawAlerts = [], alertOrderMap = {}, searchTimer = null;
+  const PAGE_SIZE = 25;
   const $ = (id) => document.getElementById(id);
+  let alerts = [], orders = [], answers = {}, lastLoaded = '';
+  let alertFilter = 'all', orderFilter = 'all', page = 0;
+  const working = new Set(), aiErrors = {};
 
-  function esc(v) {
-    if (v === null || v === undefined) return '';
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  // Each rule in plain words. The order here is the order on the page: most urgent first.
+  const PROBLEMS = {
+    sync_stale: 'Etsy sync is not working',
+    late_unshipped: 'Paid but not shipped',
+    refund_spike: 'Many refunds',
+    payment_not_completed: 'Not paid yet',
+    buyer_velocity: 'Many orders from one buyer',
+    missing_tracking: 'Shipped without a tracking number',
+    stuck_in_transit: 'Sent long ago, with no way to follow it',
+  };
+  // Short words for the status column in the order list
+  const SHORT = { late_unshipped: 'Late', payment_not_completed: 'Not paid', buyer_velocity: 'Many orders', missing_tracking: 'No tracking', stuck_in_transit: 'No tracking' };
+  // Which step of the route each rule is about
+  const STUCK_AT = { payment_not_completed: 'paid', late_unshipped: 'shipped', missing_tracking: 'tracking', stuck_in_transit: 'tracking' };
+  const ACTIONS = {
+    ship_order: 'Ship this order',
+    combine_orders: 'Send the orders together',
+    add_tracking: 'Add the tracking number',
+    message_buyer: 'Write to the buyer',
+    cancel_duplicate: 'Cancel the duplicate order',
+    review_buyer: 'Check the buyer before you ship',
+    check_refunds: 'Find out why orders are refunded',
+    reconnect_etsy: 'Log in to Etsy again',
+    slow_down_sync: 'Sync less often',
+  };
+  const TOOLS = { get_order: 'the order', get_buyer_orders: "the buyer's orders", get_refunded_orders: 'refunds in the shop', get_sync_status: 'the Etsy sync' };
+
+  // ---------- Small helpers ----------
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const day = (v) => new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const fullDate = (v) => new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const money = (o) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: o.currency }).format(o.total_amount);
+  const isClosed = (o) => /refund|cancel/i.test(o.status);
+  const keyOf = (o) => `${o.shop_name}/${o.receipt_id}`;
+  const findOrder = (key) => orders.find((o) => keyOf(o) === key);
+
+  function age(v) {
+    const hours = Math.round((Date.now() - new Date(v)) / 3600000);
+    return hours < 48 ? plural(hours, 'hour') : plural(Math.floor(hours / 24), 'day');
   }
 
   function toast(message) {
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = message;
-    $('toast-container').appendChild(el);
-    setTimeout(() => el.remove(), 2800);
+    $('toast').textContent = message;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { $('toast').textContent = ''; }, 3000);
   }
 
-  const fmtDate = (v) => {
-    const d = new Date(v);
-    return isNaN(d) ? 'â€“' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-  const isClosed = (o) => /refund|cancel/i.test(o.status || '');
-  const hasTracking = (o) => !!(o.tracking_code && o.tracking_code.trim());
+  const get = async (url) => (await fetch(url)).json();
+  const post = (url) => fetch(url, { method: 'POST' });
 
-  async function loadStats() {
-    try {
-      const d = await (await fetch('/api/stats')).json();
-      $('shop-names').textContent = Object.keys(d.orders_by_shop || {}).join(', ');
-      $('metric-total-orders').textContent = d.total_orders;
-      $('metric-open-alerts').textContent = d.open_alerts_count;
-      $('metric-critical').textContent = `${d.critical_alerts_count} critical`;
-      $('metric-warning').textContent = `${d.warning_alerts_count} warnings`;
-      $('metric-avg-fulfillment').textContent = d.avg_fulfillment_days ?? 'â€“';
-      const run = d.last_run;
-      const ok = !run || run.ok;
-      $('system-status-indicator').textContent = run ? (ok ? 'Healthy' : 'Sync failing') : 'No sync yet';
-      $('system-status-dot').className = 'dot' + (ok ? (run ? '' : ' warn') : ' bad');
-      $('metric-sync-status').textContent = run ? (ok ? 'OK' : 'Failed') : 'Never';
-      $('metric-sync-time').textContent = run ? `${new Date(run.started_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} Â· ${run.orders_fetched} orders` : 'Press Sync now';
-    } catch (e) { console.error('stats', e); }
+  function showFilters(id, choices, current, choose) {
+    $(id).innerHTML = choices.map(([value, text]) => `<button aria-pressed="${value === current}" data-value="${value}">${text}</button>`).join('');
+    $(id).onclick = (e) => { const b = e.target.closest('[data-value]'); if (b) choose(b.dataset.value); };
+  }
+
+  // ---------- Alerts ----------
+
+  function route(order, rule) {
+    const stuck = STUCK_AT[rule];
+    const steps = [
+      ['ordered', 'Ordered', order.created_at, ''],
+      ['paid', 'Paid', order.paid_at, 'Not paid'],
+      ['shipped', 'Shipped', order.shipped_at, 'Not shipped'],
+      ['tracking', 'Tracking', null, 'No tracking'],
+    ];
+    const since = { paid: order.created_at, shipped: order.paid_at || order.created_at, tracking: order.shipped_at };
+    return `<ol class="route">${steps.map(([name, label, date, missing]) => {
+      if (name === stuck) return `<li class="stuck">${missing}<span>for ${age(since[name])}</span></li>`;
+      return date ? `<li class="done">${label}<span>${day(date)}</span></li>` : `<li>${label}</li>`;
+    }).join('')}</ol>`;
+  }
+
+  // Alerts about several orders have no route, so say the message in plain words
+  function plainMessage({ rule_name, message }) {
+    const refunds = message.match(/\((\d+)\/(\d+) orders\) over the past (\d+) days/);
+    if (rule_name === 'refund_spike' && refunds) return `${refunds[1]} of ${refunds[2]} orders were refunded or cancelled in the last ${refunds[3]} days.`;
+    const many = message.match(/(\d+) orders placed within (\d+) hours\. Order IDs: (.+)\.$/);
+    if (rule_name === 'buyer_velocity' && many) return `${many[1]} orders in ${many[2]} hours: ${many[3]}`;
+    return message;
+  }
+
+  function aiPart(alert) {
+    if (working.has(alert.id)) return '<div class="ai" role="status">Gemini is looking into this. It can take a minute.</div>';
+    if (aiErrors[alert.id]) return `<div class="ai problem" role="alert">${esc(aiErrors[alert.id])}</div>`;
+    const a = answers[alert.id];
+    if (!a) return '';
+    const checked = [...new Set(a.steps.map((s) => TOOLS[s.split(' ')[0]] || s))].join(', ');
+    const decision = a.status === 'waiting'
+      ? `<button class="main" data-decide="${a.id}/approved">Approve</button> <button data-decide="${a.id}/rejected">Reject</button>`
+      : a.status === 'approved' ? '<b>Approved.</b> Now do this step yourself in Etsy.' : '<b>Rejected.</b>';
+    return `<div class="ai">
+      <p><b>${esc(ACTIONS[a.action] || a.action)}</b><br>${esc(a.cause)}</p>
+      ${a.draft_message ? `<p class="draft">${esc(a.draft_message)}</p>` : ''}
+      <p class="soft">Gemini checked: ${esc(checked || 'nothing')}</p>
+      ${decision}
+    </div>`;
+  }
+
+  function alertRow(alert) {
+    const order = findOrder(`${alert.shop_name}/${alert.order_id}`);
+    const showRoute = order && STUCK_AT[alert.rule_name];
+    const who = order
+      ? `<button class="text" data-order="${esc(keyOf(order))}">${esc(order.receipt_id)}</button><br>${esc(order.buyer_name || 'No name')}${showRoute ? `<br><span class="soft">${money(order)}</span>` : ''}`
+      : esc(alert.shop_name);
+    return `<div class="alert">
+      <div>${who}</div>
+      <div class="what">${showRoute ? route(order, alert.rule_name) : esc(plainMessage(alert))}</div>
+      <div class="buttons">
+        <button class="outline" data-ask="${alert.id}" ${working.has(alert.id) ? 'disabled' : ''}>Ask AI</button>
+        <button data-resolve="${alert.id}">Resolve</button>
+      </div>
+      ${aiPart(alert)}
+    </div>`;
+  }
+
+  function showAlerts() {
+    const count = (severity) => alerts.filter((a) => a.severity === severity).length;
+    $('alerts-title').textContent = alerts.length ? `${plural(alerts.length, 'thing')} to check` : 'Nothing to check';
+    showFilters('alert-filters', [['all', 'All'], ['CRITICAL', `Critical ${count('CRITICAL')}`], ['WARNING', `Warning ${count('WARNING')}`]],
+      alertFilter, (value) => { alertFilter = value; showAlerts(); });
+
+    const visible = alerts.filter((a) => alertFilter === 'all' || a.severity === alertFilter);
+    const rules = [...new Set([...Object.keys(PROBLEMS), ...visible.map((a) => a.rule_name)])];
+    $('alerts').innerHTML = rules.map((rule) => {
+      const group = visible.filter((a) => a.rule_name === rule);
+      return group.length ? `<h3>${esc(PROBLEMS[rule] || rule)} <span class="soft">${group.length}</span></h3><div class="sheet">${group.map(alertRow).join('')}</div>` : '';
+    }).join('') || `<div class="sheet empty" style="margin-top:24px">${alerts.length ? 'No alerts of this kind.' : 'All orders look fine. ShopWatch checks again at the next sync.'}</div>`;
+    if (visible.length > 1) $('alerts').insertAdjacentHTML('beforeend', '<p style="margin-top:8px;text-align:right"><button data-resolve-all>Resolve all shown</button></p>');
   }
 
   async function loadAlerts() {
+    const [newAlerts, investigations] = await Promise.all([get('/api/alerts'), get('/api/investigations')]);
+    const loaded = JSON.stringify([newAlerts, investigations]);
+    if (loaded === lastLoaded) return;  // nothing new, so leave the page alone
+    lastLoaded = loaded;
+    alerts = newAlerts;
+    answers = Object.fromEntries(investigations.map((i) => [i.alert_id, i]));
+    showAlerts();
+    showOrders();
+  }
+
+  async function askAi(id) {
+    delete aiErrors[id];
+    working.add(id);
+    showAlerts();
     try {
-      rawAlerts = await (await fetch('/api/alerts')).json();
-      $('alerts-badge').textContent = rawAlerts.length;
-      alertOrderMap = {};
-      rawAlerts.forEach((a) => {
-        if (!a.order_id) return;
-        const k = String(a.order_id);
-        if (!alertOrderMap[k] || a.severity === 'CRITICAL') alertOrderMap[k] = a;
-      });
-      renderAlerts();
-    } catch (e) { console.error('alerts', e); }
+      const reply = await post(`/api/alerts/${id}/investigate`);
+      if (!reply.ok) aiErrors[id] = (await reply.json()).detail;
+    } catch { aiErrors[id] = 'ShopWatch did not answer. Check that it is still running.'; }
+    working.delete(id);
+    await loadAlerts();
+    showAlerts();
   }
 
-  function setAlertSeverityFilter(sev) {
-    currentAlertSeverity = sev;
-    [['all', 'all'], ['CRITICAL', 'critical'], ['WARNING', 'warning']].forEach(([s, id]) => {
-      const b = $('alert-tab-' + id);
-      b.innerHTML = s === sev ? `<b>${b.textContent}</b>` : b.textContent;
-    });
-    renderAlerts();
+  async function save(url, message) {
+    const reply = await post(url);
+    toast(reply.ok ? message : 'Could not save. Reload the page and try again.');
+    await Promise.all([loadAlerts(), loadStats()]);
   }
 
-  function renderAlerts() {
-    const list = rawAlerts.filter((a) => currentAlertSeverity === 'all' || a.severity === currentAlertSeverity);
-    const box = $('alerts-container');
-    if (!list.length) { box.innerHTML = '<div class="empty">Nothing needs attention.</div>'; return; }
-    box.innerHTML = list.map((a) => `
-      <div class="alert">
-        <span class="dot ${a.severity === 'CRITICAL' ? 'bad' : 'warn'}"></span>
-        <div class="body">
-          <div class="msg">${esc(a.message)}</div>
-          <div class="meta">${esc(a.shop_name)} &middot; ${fmtDate(a.created_at)}${a.order_id ? ` &middot; <a href="#" class="muted" data-order="${esc(a.order_id)}">Find order #${esc(a.order_id)}</a>` : ''}</div>
-        </div>
-        <button class="link" data-resolve="${esc(a.id)}">Resolve</button>
-      </div>`).join('');
+  $('alerts').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const { ask, resolve, decide, order } = b.dataset;
+    if (ask) askAi(Number(ask));
+    if (resolve) save(`/api/alerts/${resolve}/resolve`, 'Resolved');
+    if (decide) save(`/api/investigations/${decide}`, decide.endsWith('approved') ? 'Approved' : 'Rejected');
+    if (order) openOrder(order);
+    if ('resolveAll' in b.dataset) {
+      const filter = alertFilter === 'all' ? '' : `?severity=${alertFilter}`;
+      const amount = alertFilter === 'all' ? alerts.length : alerts.filter((a) => a.severity === alertFilter).length;
+      if (confirm(`Resolve ${plural(amount, 'alert')}?`)) save(`/api/alerts/resolve-all${filter}`, 'Resolved');
+    }
+  };
+
+  // ---------- Orders ----------
+
+  function statusOf(order) {
+    if (isClosed(order)) return esc(order.status);
+    if (order.is_shipped) return 'Shipped';
+    return order.is_paid ? 'To ship' : 'Not paid';
   }
 
-  $('alerts-container').addEventListener('click', (e) => {
-    const r = e.target.closest('[data-resolve]');
-    if (r) return resolveAlert(Number(r.dataset.resolve));
-    const o = e.target.closest('[data-order]');
-    if (o) { e.preventDefault(); filterByOrderId(o.dataset.order); }
-  });
+  function showOrders() {
+    const withProblem = new Map(alerts.map((a) => [`${a.shop_name}/${a.order_id}`, a.rule_name]));
+    const filters = {
+      all: ['All', () => true],
+      problems: ['With alerts', (o) => withProblem.has(keyOf(o))],
+      unshipped: ['Not shipped', (o) => !o.is_shipped && !isClosed(o)],
+      shipped: ['Shipped', (o) => o.is_shipped && !isClosed(o)],
+    };
+    showFilters('order-filters', Object.entries(filters).map(([value, [text]]) => [value, text]), orderFilter, (value) => { orderFilter = value; page = 0; showOrders(); });
 
-  function filterByOrderId(id) {
-    $('search-input').value = id;
-    setFilterTab('all');
-    $('orders-section').scrollIntoView({ behavior: 'smooth' });
+    const words = $('search').value.trim().toLowerCase();
+    const found = orders.filter(filters[orderFilter][1])
+      .filter((o) => [o.receipt_id, o.buyer_name, o.buyer_id, o.tracking_code, o.country].some((v) => (v || '').toLowerCase().includes(words)));
+    const start = page * PAGE_SIZE, shown = found.slice(start, start + PAGE_SIZE);
+
+    $('order-rows').innerHTML = shown.map((o) => `<tr>
+      <td><button class="text" data-order="${esc(keyOf(o))}">${esc(o.receipt_id)}</button></td>
+      <td class="wide">${fullDate(o.created_at)}</td>
+      <td>${esc(o.buyer_name || 'No name')}</td>
+      <td class="wide">${esc(o.country || 'Unknown')}</td>
+      <td class="number">${money(o)}</td>
+      <td class="${withProblem.has(keyOf(o)) ? 'problem' : ''}">${SHORT[withProblem.get(keyOf(o))] || statusOf(o)}</td>
+      <td class="wide">${esc(o.tracking_code || 'None')}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="empty">No orders match. Try another search or filter.</td></tr>';
+    $('page-info').textContent = found.length ? `${start + 1} to ${start + shown.length} of ${found.length}` : '';
+    $('previous').disabled = page === 0;
+    $('next').disabled = start + PAGE_SIZE >= found.length;
   }
 
   async function loadOrders() {
-    try {
-      let fetched = [], total = 0;
-      do {
-        const d = await (await fetch(`/api/orders?limit=5000&offset=${fetched.length}`)).json();
-        const page = d.orders || [];
-        total = d.total || 0;
-        fetched = fetched.concat(page);
-        if (!page.length) break;
-      } while (fetched.length < total);
-      allOrders = fetched;
-      applyFiltersAndRender(false);
-    } catch (e) { console.error('orders', e); }
+    let all = [], total = 0;
+    do {
+      const part = await get(`/api/orders?limit=5000&offset=${all.length}`);
+      total = part.total;
+      if (!part.orders.length) break;
+      all = all.concat(part.orders);
+    } while (all.length < total);
+    orders = all;
   }
 
-  function setFilterTab(tab) {
-    currentTab = tab;
-    document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.id === 'tab-' + tab));
-    applyFiltersAndRender(true);
-  }
-
-  function handleSearch() {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => applyFiltersAndRender(true), 200);
-  }
-
-  function applyFiltersAndRender(reset) {
-    if (reset) currentOffset = 0;
-    const q = ($('search-input').value || '').trim().toLowerCase();
-    filteredOrders = allOrders.filter((o) => {
-      const oid = String(o.receipt_id);
-      if (currentTab === 'warnings' && !alertOrderMap[oid] && !(o.is_shipped && !hasTracking(o) && !isClosed(o))) return false;
-      if (currentTab === 'unshipped' && (o.is_shipped || isClosed(o))) return false;
-      if (currentTab === 'transit' && !o.is_shipped) return false;
-      if (!q) return true;
-      return [oid, o.buyer_name, o.buyer_id, o.tracking_code, o.country].some((f) => (f || '').toLowerCase().includes(q));
-    });
-    if (currentOffset >= filteredOrders.length) currentOffset = Math.max(0, Math.floor((filteredOrders.length - 1) / pageSize) * pageSize);
-    renderOrders();
-  }
-
-  function renderOrders() {
-    const total = filteredOrders.length;
-    const end = Math.min(currentOffset + pageSize, total);
-    $('pagination-info').textContent = total ? `${currentOffset + 1}â€“${end} of ${total}` : '0 orders';
-    $('prev-page-btn').disabled = currentOffset <= 0;
-    $('next-page-btn').disabled = end >= total;
-    const rows = filteredOrders.slice(currentOffset, end);
-    const tbody = $('orders-tbody');
-    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">No orders match.</td></tr>'; return; }
-    tbody.innerHTML = rows.map((o) => {
-      const oid = String(o.receipt_id);
-      const a = alertOrderMap[oid];
-      const status = isClosed(o) ? ['Refunded', 'muted'] : o.is_shipped ? ['Shipped', ''] : ['Unshipped', 'amber'];
-      const flag = a ? `<span class="pill" title="${esc(a.message)}"><span class="dot ${a.severity === 'CRITICAL' ? 'bad' : 'warn'}"></span></span>` : '';
-      return `<tr data-id="${esc(oid)}">
-        <td class="mono">#${esc(oid)}</td>
-        <td class="muted">${fmtDate(o.created_at)}</td>
-        <td>${esc(o.buyer_name || 'Anonymous')}</td>
-        <td class="muted">${esc(o.country || 'â€“')}</td>
-        <td class="num mono">${Number(o.total_amount).toFixed(2)} ${esc(o.currency)}</td>
-        <td><span class="pill ${status[1] === 'muted' ? 'muted' : ''}"><span class="dot ${status[1] === 'amber' ? 'warn' : status[1] === 'muted' ? '' : ''}" style="${status[1] === 'muted' ? 'background:var(--muted)' : ''}"></span>${status[0]}</span></td>
-        <td class="mono ${hasTracking(o) ? '' : 'muted'}">${hasTracking(o) ? esc(o.tracking_code) : (o.is_shipped && !isClosed(o) ? 'missing' : 'â€“')}</td>
-        <td>${flag}</td></tr>`;
-    }).join('');
-  }
-
-  $('orders-tbody').addEventListener('click', (e) => {
-    const tr = e.target.closest('tr[data-id]');
-    if (tr) openOrderModal(tr.dataset.id);
-  });
-
-  function nextPage() { if (currentOffset + pageSize < filteredOrders.length) { currentOffset += pageSize; renderOrders(); } }
-  function prevPage() { if (currentOffset >= pageSize) { currentOffset -= pageSize; renderOrders(); } }
-
-  function openOrderModal(orderId) {
-    const o = allOrders.find((x) => String(x.receipt_id) === String(orderId));
+  function openOrder(key) {
+    const o = findOrder(key);
     if (!o) return;
-    const a = alertOrderMap[String(o.receipt_id)];
-    $('modal-order-title').textContent = `Order #${o.receipt_id}`;
-    $('modal-order-timestamp').textContent = `Placed ${fmtDate(o.created_at)}`;
-    const row = (k, v) => `<div class="row"><span>${k}</span><span>${v}</span></div>`;
-    $('modal-content').innerHTML =
-      (a ? `<div class="notice"><b>${esc(a.severity)}</b> Â· ${esc(a.message)}<div class="modal-actions" style="margin-top:8px"><button class="btn" data-resolve="${esc(a.id)}">Resolve alert</button></div></div>` : '') +
-      row('Status', esc(o.status)) +
-      row('Total', `${Number(o.total_amount).toFixed(2)} ${esc(o.currency)}`) +
-      row('Buyer', esc(o.buyer_name || 'Anonymous')) +
-      row('Ship to', esc(o.shipping_address || o.country || 'â€“')) +
-      row('Paid', o.paid_at ? fmtDate(o.paid_at) : 'â€“') +
-      row('Shipped', o.shipped_at ? fmtDate(o.shipped_at) : 'Not yet') +
-      row('Tracking', hasTracking(o) ? `<span class="mono">${esc(o.tracking_code)}</span> <button class="link" data-copy="${esc(o.tracking_code)}">Copy</button>` : 'None') +
-      row('Source', esc(o.source));
-    $('order-modal').classList.add('open');
+    const facts = [
+      ['Buyer', o.buyer_name || 'No name'], ['Address', o.shipping_address || o.country || 'Unknown'], ['Total', money(o)], ['Status', o.status],
+      ['Ordered', fullDate(o.created_at)], ['Paid', o.paid_at ? fullDate(o.paid_at) : 'Not yet'],
+      ['Shipped', o.shipped_at ? fullDate(o.shipped_at) : 'Not yet'], ['Tracking', o.tracking_code || 'None'], ['Shop', o.shop_name],
+    ];
+    $('order-dialog').innerHTML = `<h2>Order ${esc(o.receipt_id)}</h2>
+      <dl>${facts.map(([name, value]) => `<dt>${name}</dt><dd>${esc(value)}</dd>`).join('')}</dl>
+      <form method="dialog"><button class="outline">Close</button></form>`;
+    $('order-dialog').showModal();
   }
 
-  $('modal-content').addEventListener('click', async (e) => {
-    const r = e.target.closest('[data-resolve]');
-    if (r) { await resolveAlert(Number(r.dataset.resolve)); closeOrderModal(); return; }
-    const c = e.target.closest('[data-copy]');
-    if (c) copyToClipboard(c.dataset.copy);
-  });
+  $('order-rows').onclick = (e) => { const b = e.target.closest('[data-order]'); if (b) openOrder(b.dataset.order); };
+  $('order-dialog').onclick = (e) => { if (e.target === $('order-dialog')) $('order-dialog').close(); };
+  $('search').oninput = () => { page = 0; showOrders(); };
+  $('previous').onclick = () => { page--; showOrders(); };
+  $('next').onclick = () => { page++; showOrders(); };
 
-  function closeOrderModal() { $('order-modal').classList.remove('open'); }
+  // ---------- Sync ----------
 
-  function copyToClipboard(text) {
-    const done = () => toast('Copied');
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
-    else fallbackCopy(text, done);
-  }
-  function fallbackCopy(text, done) {
-    const el = document.createElement('textarea');
-    el.value = text; document.body.appendChild(el); el.select();
-    document.execCommand('copy'); document.body.removeChild(el); done();
+  async function loadStats() {
+    const s = await get('/api/stats');
+    const run = s.last_run;
+    const time = run && new Date(run.started_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    $('shop-names').textContent = Object.keys(s.orders_by_shop || {}).join(', ');
+    $('sync-info').textContent = !run ? 'Not synced yet' : run.ok ? `Last sync ${time}` : `Sync failed ${time}`;
+    $('ship-time').textContent = `${plural(s.total_orders, 'order')}.` + (s.avg_fulfillment_days == null ? '' : ` Shipped ${plural(s.avg_fulfillment_days, 'day')} after payment on average.`);
   }
 
-  async function refreshAll() { await Promise.all([loadStats(), loadAlerts()]); applyFiltersAndRender(false); }
-
-  async function resolveAlert(id) {
+  $('sync-button').onclick = async () => {
+    $('sync-button').disabled = true;
+    $('sync-button').textContent = 'Syncing';
     try {
-      const res = await fetch(`/api/alerts/${id}/resolve`, { method: 'POST' });
-      toast(res.ok ? 'Alert resolved' : 'Could not resolve alert');
-      await refreshAll();
-    } catch (e) { toast('Network error'); }
+      const reply = await post('/api/sync');
+      const run = reply.ok ? (await reply.json()).run : null;
+      toast(!run || !run.ok ? 'Sync failed. See RUNBOOK.md for help.' : `Synced ${plural(run.orders_fetched, 'order')}`);
+      await start();
+    } catch { toast('ShopWatch did not answer. Check that it is still running.'); }
+    $('sync-button').disabled = false;
+    $('sync-button').textContent = 'Sync now';
+  };
+
+  async function start() {
+    await loadOrders();
+    lastLoaded = '';
+    await Promise.all([loadStats(), loadAlerts()]);
   }
 
-  async function resolveAllVisibleAlerts() {
-    const list = rawAlerts.filter((a) => currentAlertSeverity === 'all' || a.severity === currentAlertSeverity);
-    if (!list.length) return toast('No open alerts');
-    if (!confirm(`Resolve ${list.length} alert${list.length > 1 ? 's' : ''}?`)) return;
-    try {
-      const q = currentAlertSeverity !== 'all' ? `?severity=${currentAlertSeverity}` : '';
-      const res = await fetch(`/api/alerts/resolve-all${q}`, { method: 'POST' });
-      if (res.ok) toast(`Resolved ${(await res.json()).resolved_count} alerts`);
-      await refreshAll();
-    } catch (e) { toast('Network error'); }
-  }
-
-  async function triggerSync() {
-    const btn = $('sync-btn'), text = $('sync-btn-text');
-    btn.disabled = true; text.textContent = 'Syncingâ€¦';
-    try {
-      const res = await fetch('/api/sync', { method: 'POST' });
-      if (res.ok) {
-        const d = await res.json();
-        toast(`Synced ${d.run ? d.run.orders_fetched : 0} orders`);
-        await Promise.all([loadStats(), loadAlerts(), loadOrders()]);
-      } else toast('Sync failed');
-    } catch (e) { toast('Network error'); }
-    finally { btn.disabled = false; text.textContent = 'Sync now'; }
-  }
-
-  document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); $('search-input').focus(); }
-    if (e.key === 'Escape') closeOrderModal();
-  });
-
-  loadStats(); loadAlerts().then(loadOrders);
-  setInterval(loadStats, 15000);
-  setInterval(loadAlerts, 15000);
+  const refresh = () => Promise.all([loadStats(), loadAlerts()]).catch(() => { $('sync-info').textContent = 'No connection to ShopWatch'; });
+  start().catch(() => { $('alerts-title').textContent = 'Could not load. Reload the page.'; });
+  setInterval(refresh, 15000);
 </script>
 </body>
 </html>

@@ -163,11 +163,11 @@ def test_dashboard_elements(client):
     assert res.status_code == 200
     html = res.text
     assert "shop-names" in html
-    assert "system-status-indicator" in html
-    assert "order-modal" in html
-    assert "tab-warnings" in html
-    assert "tab-transit" in html
-    assert "tab-unshipped" in html
-    assert "resolveAllVisibleAlerts" in html
-    assert "openOrderModal" in html
+    assert "sync-info" in html
+    assert "order-dialog" in html
+    assert "alert-filters" in html
+    assert "order-filters" in html
+    assert "order-rows" in html
+    assert "askAi" in html
+    assert "openOrder" in html
 
