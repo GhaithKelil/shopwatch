@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 import threading
@@ -7,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Generator, List, Optional, Tuple, Dict, Any
 
-from models import Order, Alert, RunLog, utc_now
+from models import Order, Alert, Investigation, RunLog, utc_now
 
 DEFAULT_DB_PATH = os.environ.get("DB_PATH", "data/shopwatch.db")
 
@@ -136,6 +137,17 @@ def _init_schema(path: str, db_path: Optional[str]) -> None:
             CREATE TABLE IF NOT EXISTS shop_sync_state (
                 shop_name TEXT PRIMARY KEY,
                 last_api_sync TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS investigations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_id INTEGER NOT NULL,
+                cause TEXT NOT NULL,
+                action TEXT NOT NULL,
+                draft_message TEXT NOT NULL,
+                steps TEXT NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL
             );
         """)
 
@@ -639,6 +651,54 @@ def get_last_successful_run(db_path: Optional[str] = None) -> Optional[RunLog]:
             alerts_generated=row["alerts_generated"],
             error_message=row["error_message"],
         )
+
+
+def get_recent_runs(limit: int = 5, db_path: Optional[str] = None) -> List[RunLog]:
+    """Get the latest syncs, newest first."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        rows = conn.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [RunLog(**dict(row)) for row in rows]
+
+
+def get_alert(alert_id: int, db_path: Optional[str] = None) -> Optional[Alert]:
+    """Get one alert, or None if it does not exist."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+        return _row_to_alert(row) if row else None
+
+
+def save_investigation(found: Investigation, db_path: Optional[str] = None) -> int:
+    """Save what the AI agent found and return its ID."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            "INSERT INTO investigations (alert_id, cause, action, draft_message, steps, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (found.alert_id, found.cause, found.action, found.draft_message,
+             json.dumps(found.steps), found.status, found.created_at.isoformat()),
+        )
+        return cursor.lastrowid
+
+
+def get_investigations(db_path: Optional[str] = None) -> List[Investigation]:
+    """Get all investigations, oldest first."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        rows = conn.execute("SELECT * FROM investigations ORDER BY id").fetchall()
+        return [Investigation(**{**dict(row), "steps": json.loads(row["steps"])}) for row in rows]
+
+
+def decide_investigation(investigation_id: int, status: str, db_path: Optional[str] = None) -> bool:
+    """Approve or reject a suggestion that is still waiting. Returns False if there is none."""
+    init_db(db_path)
+    with get_connection(db_path) as conn:
+        cursor = conn.execute(
+            "UPDATE investigations SET status = ? WHERE id = ? AND status = 'waiting'",
+            (status, investigation_id),
+        )
+        return cursor.rowcount > 0
 
 
 def get_sync_stats(db_path: Optional[str] = None) -> Dict[str, Any]:

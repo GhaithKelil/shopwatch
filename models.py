@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -55,3 +55,15 @@ class RunLog(BaseModel):
     orders_fetched: int = 0
     alerts_generated: int = 0
     error_message: Optional[str] = None
+
+
+class Investigation(BaseModel):
+    """What the AI agent found out about one alert."""
+    id: Optional[int] = None
+    alert_id: int
+    cause: str
+    action: str
+    draft_message: str = ""
+    steps: List[str] = []
+    status: str = "waiting"  # "waiting", "approved" or "rejected"
+    created_at: datetime = Field(default_factory=utc_now)

@@ -1,16 +1,20 @@
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
+from agent import AgentError, investigate
 from database import (
+    decide_investigation,
+    get_alert,
     get_all_alerts,
     get_db_path,
+    get_investigations,
     get_last_run,
     get_last_successful_run,
     get_open_alerts,
@@ -20,6 +24,7 @@ from database import (
     init_db,
     resolve_alert,
     resolve_all_alerts,
+    save_investigation,
 )
 from models import Alert, Order, RunLog
 from scheduler import run_sync_cycle
@@ -139,6 +144,34 @@ def resolve_all_alerts_endpoint(
     """Mark open alerts as resolved, optionally filtered by severity."""
     count = resolve_all_alerts(severity=severity)
     return {"status": "ok", "resolved_count": count}
+
+
+@app.post("/api/alerts/{alert_id}/investigate", tags=["AI agent"])
+def investigate_alert(alert_id: int) -> Dict[str, Any]:
+    """Ask the AI agent to look into one alert and suggest a next step."""
+    alert = get_alert(alert_id)
+    if not alert:
+        raise HTTPException(status_code=404, detail=f"Alert #{alert_id} not found.")
+    try:
+        found = investigate(alert)
+    except AgentError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+    found.id = save_investigation(found)
+    return found.model_dump()
+
+
+@app.get("/api/investigations", tags=["AI agent"])
+def list_investigations() -> List[Dict[str, Any]]:
+    """List everything the AI agent has suggested."""
+    return [i.model_dump() for i in get_investigations()]
+
+
+@app.post("/api/investigations/{investigation_id}/{decision}", tags=["AI agent"])
+def decide(investigation_id: int, decision: Literal["approved", "rejected"]) -> Dict[str, Any]:
+    """Save your decision. Nothing is sent or changed on Etsy."""
+    if not decide_investigation(investigation_id, decision):
+        raise HTTPException(status_code=404, detail="No waiting suggestion with that ID.")
+    return {"status": decision}
 
 
 @app.post("/api/sync", tags=["Pipeline"])
