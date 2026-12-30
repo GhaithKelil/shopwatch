@@ -39,6 +39,8 @@ flowchart LR
 
 - `scheduler.py` is the worker. Every 15 minutes it fetches orders, runs the rules and sends new alerts. The first sync downloads every order; after that it only asks Etsy for orders changed since the last sync, so it stays fast and light on your API quota. Run `python scheduler.py --once --full` to download everything again.
 - `app.py` is the web server: the dashboard at `/` and a JSON API (docs at `/docs`).
+- The dashboard groups alerts by problem, most urgent first. For each order it shows the steps Ordered, Paid, Shipped and Tracking, and marks where the order is stuck.
+- `agent.py` is an optional [AI agent](#ai-agent-demo) that looks into one alert and suggests what to do.
 - Both share one SQLite database file.
 
 ## Setup, step by step
@@ -136,9 +138,36 @@ docker compose up -d --build
 
 The dashboard is at <http://localhost:8000>. It is bound to localhost on purpose. See the security note below before changing that.
 
+## AI agent (demo)
+
+When you click **Ask AI** on an alert, a Gemini agent looks at the order, the buyer's other orders and the last syncs. It then tells you the likely cause and suggests one next step, with a draft message if the buyer should hear from you. You approve or reject it.
+
+The agent can only read. It never sends a message or changes an order. It only works with made-up orders, so no buyer data goes to the AI.
+
+1. Create a free key at https://aistudio.google.com/apikey
+2. Add these lines to `.env`:
+
+   ```
+   GEMINI_API_KEY=your-key
+   DB_PATH=data/demo.db
+   ```
+
+3. Create the made-up orders and start the dashboard:
+
+   ```bash
+   python demo.py
+   uvicorn app:app --port 8000
+   ```
+
+To see how often the agent is right, run `python score_agent.py`. It runs 20 made-up cases and compares the agent with fixed answers that use no AI. The fixed answers get 11 of 20 right.
+
+This part is new. The automated tests use a stand-in AI, and there is no score with real Gemini yet.
+
+Remove the `DB_PATH` line to go back to your own orders.
+
 ## Configuration
 
-Everything is set in `.env` (see `.env.example` for the full list): `SHOP_NAMES`, Etsy and Telegram credentials, `SYNC_INTERVAL_SECONDS`, and the thresholds for each rule.
+Everything is set in `.env` (see `.env.example` for the full list): `SHOP_NAMES`, Etsy and Telegram credentials, `SYNC_INTERVAL_SECONDS`, and the thresholds for each rule. The AI agent uses `GEMINI_API_KEY`, and `GEMINI_MODEL` if you want another Gemini model.
 
 ## Security
 
@@ -163,6 +192,9 @@ Tests do not touch the network or your real data. The rules in `rules.py` are pl
 | `GET` | `/api/alerts` | Open alerts (`?all=true` for history) |
 | `POST` | `/api/alerts/{id}/resolve` | Resolve one alert |
 | `POST` | `/api/alerts/resolve-all` | Resolve all open alerts (optional `?severity=`) |
+| `POST` | `/api/alerts/{id}/investigate` | Ask the AI agent about one alert |
+| `GET` | `/api/investigations` | Everything the AI agent has suggested |
+| `POST` | `/api/investigations/{id}/approved` | Approve a suggestion (or `/rejected`) |
 | `POST` | `/api/sync` | Run a sync now |
 
 ## Notes on the design
